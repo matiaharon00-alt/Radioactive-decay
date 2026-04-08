@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radioactive Decay</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{display:flex;flex-direction:row;height:100vh;overflow:hidden;
+  background:#0f0f1c;color:#c8dcff;font-family:'Segoe UI',Arial,sans-serif;font-size:13px}
+
+#canvas-area{flex:1;position:relative;min-width:0;overflow:hidden}
+#sim-canvas{display:block;width:100%;height:100%}
+
+#canvas-header{position:absolute;top:0;left:0;right:0;padding:8px 12px 4px;
+  text-align:center;pointer-events:none}
+#canvas-header h2{font-size:clamp(13px,1.8vw,19px);font-weight:600;color:#a0c4ff}
+.hint{font-size:clamp(9px,1.1vw,11px);color:#5a6a90;margin-top:2px}
+.eqn{font-size:clamp(8px,1.0vw,11px);color:#3c5070;margin-top:2px;font-style:italic}
+
+#hud{position:absolute;top:65px;left:10px;background:#0c0e18;
+  border:1px solid #323450;border-radius:4px;padding:6px 10px;
+  font-family:'Courier New',monospace;font-size:clamp(9px,1.0vw,11px);
+  line-height:1.85;color:#c8dcff;pointer-events:none;max-width:250px}
+.hl{color:#5a7090}.hv{color:#78b4ff}.hv2{color:#f0c040}.hv3{color:#60e080}.hv4{color:#e07070}
+
+#logo-img{display:block;width:60%;margin:12px auto 0;opacity:0.82;pointer-events:none}
+
+/* Panel */
+#panel{width:300px;min-width:220px;background:#161922;border-left:2px solid #2e3348;
+  overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:0}
+.ptitle{font-size:10px;font-weight:700;letter-spacing:.08em;color:#4a6080;
+  text-transform:uppercase;margin-bottom:6px}
+.sep{height:1px;background:#1e2536;margin:8px 0}
+
+.tab-row{display:flex;gap:3px;margin-bottom:8px}
+.tab-btn{flex:1;padding:6px 3px;background:#1a2030;border:1px solid #2a3448;
+  border-radius:4px;color:#7090b0;font-size:10px;cursor:pointer;text-align:center}
+.tab-btn:hover{background:#222d42}
+.tab-btn.active{background:#1e3070;border-color:#3a60b0;color:#78b4ff}
+
+.ctrl-btn{width:100%;padding:7px 4px;margin-bottom:5px;background:#1e2a46;
+  border:1px solid #2a3a60;border-radius:4px;color:#a0c0e8;font-size:12px;
+  cursor:pointer;transition:background .15s}
+.ctrl-btn:hover{background:#283a60}
+.ctrl-btn.primary{background:#1a3a70;border-color:#3060a8;color:#78c0ff}
+.ctrl-btn.primary:hover{background:#1e4080}
+.ctrl-btn.run{background:#0e3020;border-color:#1e7040;color:#60e090}
+.ctrl-btn.run:hover{background:#143820}
+.ctrl-btn.danger{background:#2e1616;border-color:#5a2222;color:#e07070}
+
+.btn-row{display:flex;gap:4px;margin-bottom:6px}
+.btn-row .ctrl-btn{margin-bottom:0}
+
+.spd-row{display:flex;gap:3px;margin-bottom:7px}
+.spd-btn{flex:1;padding:5px 2px;background:#1a2034;border:1px solid #283048;
+  border-radius:3px;color:#7088a8;font-size:11px;cursor:pointer;text-align:center}
+.spd-btn.active{background:#182860;border-color:#3050a0;color:#60a0e8}
+
+.plabel{font-size:10px;color:#6878a0;display:flex;justify-content:space-between;margin-bottom:2px}
+.plabel b{color:#a0c0e8}
+input[type=range]{width:100%;height:5px;accent-color:#5090e0;cursor:pointer;margin-bottom:6px}
+
+select{width:100%;background:#0d1020;border:1px solid #2a3460;border-radius:3px;
+  color:#c8dcff;padding:5px 7px;font-size:12px;margin-bottom:6px;cursor:pointer}
+select:focus{outline:none;border-color:#5090e0}
+
+.toggle-row{display:flex;align-items:center;gap:7px;font-size:11px;
+  color:#7090b0;margin-bottom:5px;cursor:pointer}
+.toggle-row input{accent-color:#5090e0;cursor:pointer;width:13px;height:13px}
+
+.stat-box{background:#0d0f18;border:1px solid #1e2a3c;border-radius:4px;
+  padding:7px 9px;font-family:'Courier New',monospace;
+  font-size:clamp(9px,1.0vw,10px);line-height:1.9;color:#c8dcff;margin-top:4px}
+
+/* Decay type buttons */
+.decay-row{display:flex;gap:4px;margin-bottom:7px}
+.dt-btn{flex:1;padding:7px 3px;background:#1a2030;border:1px solid #2a3448;
+  border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;text-align:center;color:#7090b0}
+.dt-btn:hover{background:#222d42}
+.dt-btn.active{background:#1e3070;border-color:#3a60b0;color:#78b4ff}
+.dt-alpha.active{background:#3a1a10;border-color:#a04020;color:#f08040}
+.dt-betam.active{background:#101a38;border-color:#2050b0;color:#60a0f8}
+.dt-betap.active{background:#2a0a2a;border-color:#802080;color:#d060d0}
+.dt-gamma.active{background:#1a2a10;border-color:#408020;color:#80d040}
+
+/* Chain step boxes */
+.chain-step{padding:5px 7px;margin-bottom:3px;border-radius:3px;
+  border:1px solid #1e2a3c;background:#0d1020;font-family:'Courier New',monospace;
+  font-size:10px;cursor:pointer;transition:background .15s}
+.chain-step:hover{background:#141c2e}
+.chain-step.active{background:#152040;border-color:#3060b0}
+.chain-step.stable{background:#0a1810;border-color:#207040}
+
+@media(max-width:680px){
+  body{flex-direction:column}
+  #canvas-area{height:52vh}
+  #panel{width:100%;height:48vh;border-left:none;border-top:2px solid #2e3348}
+  #logo-img{width:28%}
+}
+</style>
+</head>
+<body>
+
+<div id="canvas-area">
+  <canvas id="sim-canvas"></canvas>
+  <div id="canvas-header">
+    <h2>Radioactive Decay Simulator</h2>
+    <div class="hint" id="main-hint">Select a mode above to explore nuclear decay</div>
+    <div class="eqn" id="main-eqn">N(t) = N₀ · e^(−λt) &nbsp;|&nbsp; T½ = ln2/λ &nbsp;|&nbsp; A = λN</div>
+  </div>
+  <div id="hud">
+    <span class="hl">Mode:   </span><span class="hv"  id="h-mode">—</span><br>
+    <span class="hl">Nuclei: </span><span class="hv2" id="h-n">—</span><br>
+    <span class="hl">Time:   </span><span class="hv3" id="h-t">—</span><br>
+    <span class="hl">Activity:</span><span class="hv4" id="h-a">—</span>
+  </div>
+</div>
+
+<div id="panel">
+
+  <!-- Mode tabs -->
+  <div class="tab-row">
+    <div class="tab-btn active" data-mode="types">Decay Types</div>
+    <div class="tab-btn" data-mode="halflife">Half-Life</div>
+    <div class="tab-btn" data-mode="chain">Decay Chain</div>
+  </div>
+
+  <!-- ═══ DECAY TYPES ═══ -->
+  <div id="sc-types" class="sc-section">
+    <div class="ptitle">Decay Type</div>
+    <div class="decay-row">
+      <div class="dt-btn dt-alpha active" data-decay="alpha">α</div>
+      <div class="dt-btn dt-betam" data-decay="betam">β⁻</div>
+      <div class="dt-btn dt-betap" data-decay="betap">β⁺</div>
+      <div class="dt-btn dt-gamma" data-decay="gamma">γ</div>
+    </div>
+    <div class="ptitle">Example Isotope</div>
+    <select id="iso-select"></select>
+    <div class="stat-box" id="decay-info">Select a decay type and isotope.</div>
+    <div class="sep"></div>
+    <button class="ctrl-btn primary" id="btn-decay">☢ Trigger Decay</button>
+    <button class="ctrl-btn" id="btn-reset-decay">↺ Reset Nucleus</button>
+  </div>
+
+  <!-- ═══ HALF-LIFE ═══ -->
+  <div id="sc-halflife" class="sc-section" style="display:none">
+    <div class="plabel"><span>Initial atoms N₀</span><b id="lbl-n0">500</b></div>
+    <input type="range" id="sl-n0" min="50" max="2000" step="50" value="500">
+    <div class="plabel"><span>Half-life T½</span><b id="lbl-t12">10 s</b></div>
+    <input type="range" id="sl-t12" min="0" max="100" step="1" value="40">
+    <div class="sep"></div>
+    <div class="ptitle">Speed</div>
+    <div class="spd-row">
+      <div class="spd-btn" data-mult="0.25">¼×</div>
+      <div class="spd-btn" data-mult="0.5">½×</div>
+      <div class="spd-btn active" data-mult="1">1×</div>
+      <div class="spd-btn" data-mult="4">4×</div>
+    </div>
+    <div class="btn-row">
+      <button class="ctrl-btn run" id="btn-hl-run">▶ Run</button>
+      <button class="ctrl-btn" id="btn-hl-reset">↺ Reset</button>
+    </div>
+    <label class="toggle-row"><input type="checkbox" id="chk-theory" checked>Show theoretical curve</label>
+    <label class="toggle-row"><input type="checkbox" id="chk-atoms" checked>Show atom dots</label>
+    <div class="sep"></div>
+    <div class="stat-box" id="hl-stat">Press ▶ Run to start simulation.</div>
+  </div>
+
+  <!-- ═══ DECAY CHAIN ═══ -->
+  <div id="sc-chain" class="sc-section" style="display:none">
+    <div class="ptitle">Decay Series</div>
+    <select id="chain-select">
+      <option value="u238">Uranium-238 → Lead-206</option>
+      <option value="u235">Uranium-235 → Lead-207</option>
+      <option value="th232">Thorium-232 → Lead-208</option>
+      <option value="ra226">Radium-226 → Lead-206 (partial)</option>
+    </select>
+    <div class="btn-row">
+      <button class="ctrl-btn run"     id="btn-chain-run">▶ Auto</button>
+      <button class="ctrl-btn primary" id="btn-chain-step">⏭ Step</button>
+      <button class="ctrl-btn"         id="btn-chain-reset">↺</button>
+    </div>
+    <div class="plabel"><span>Step delay (s)</span><b id="lbl-cspd">1.5</b></div>
+    <input type="range" id="sl-cspd" min="0.3" max="4" step="0.1" value="1.5">
+    <div class="sep"></div>
+    <div id="chain-list" style="max-height:340px;overflow-y:auto"></div>
+  </div>
+
+  <img id="logo-img" src="../matimatix.png" alt="matimatix">
+</div><!-- panel -->
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════════════
+const DECAY_DATA = {
+  alpha: [
+    {name:'Ra-226',  Z:88, A:226, dZ:-2, dA:-4, dName:'Rn-222', T:'1 600 yr',    Q:4.87},
+    {name:'U-238',   Z:92, A:238, dZ:-2, dA:-4, dName:'Th-234', T:'4.47×10⁹ yr', Q:4.27},
+    {name:'Po-210',  Z:84, A:210, dZ:-2, dA:-4, dName:'Pb-206', T:'138.4 d',     Q:5.41},
+    {name:'Am-241',  Z:95, A:241, dZ:-2, dA:-4, dName:'Np-237', T:'432 yr',      Q:5.49},
+    {name:'Rn-222',  Z:86, A:222, dZ:-2, dA:-4, dName:'Po-218', T:'3.82 d',      Q:5.59},
+  ],
+  betam: [
+    {name:'C-14',    Z:6,  A:14,  dZ:+1, dA:0, dName:'N-14',   T:'5 730 yr',  Q:0.156},
+    {name:'Cs-137',  Z:55, A:137, dZ:+1, dA:0, dName:'Ba-137', T:'30.1 yr',   Q:1.175},
+    {name:'Sr-90',   Z:38, A:90,  dZ:+1, dA:0, dName:'Y-90',   T:'28.8 yr',   Q:0.546},
+    {name:'I-131',   Z:53, A:131, dZ:+1, dA:0, dName:'Xe-131', T:'8.02 d',    Q:0.971},
+    {name:'H-3',     Z:1,  A:3,   dZ:+1, dA:0, dName:'He-3',   T:'12.32 yr',  Q:0.018},
+  ],
+  betap: [
+    {name:'Na-22',   Z:11, A:22,  dZ:-1, dA:0, dName:'Ne-22',  T:'2.60 yr',   Q:0.545},
+    {name:'F-18',    Z:9,  A:18,  dZ:-1, dA:0, dName:'O-18',   T:'109.8 min', Q:0.634},
+    {name:'C-11',    Z:6,  A:11,  dZ:-1, dA:0, dName:'B-11',   T:'20.4 min',  Q:0.960},
+    {name:'O-15',    Z:8,  A:15,  dZ:-1, dA:0, dName:'N-15',   T:'122 s',     Q:1.732},
+    {name:'N-13',    Z:7,  A:13,  dZ:-1, dA:0, dName:'C-13',   T:'9.97 min',  Q:1.199},
+  ],
+  gamma: [
+    {name:'Tc-99m',  Z:43, A:99,  dZ:0, dA:0, dName:'Tc-99',  T:'6.01 h',    Q:0.141},
+    {name:'Co-60',   Z:27, A:60,  dZ:0, dA:0, dName:'Co-60',  T:'5.27 yr',   Q:1.33},
+    {name:'Ba-137m', Z:56, A:137, dZ:0, dA:0, dName:'Ba-137', T:'2.55 min',  Q:0.662},
+    {name:'Ir-192',  Z:77, A:192, dZ:0, dA:0, dName:'Ir-192', T:'73.8 d',    Q:0.317},
+    {name:'I-125',   Z:53, A:125, dZ:0, dA:0, dName:'I-125',  T:'59.4 d',    Q:0.035},
+  ],
+};
+
+// Decay chains: each entry {sym, Z, A, mode, t_half_label, t_half_s (for animation pacing)}
+const CHAINS = {
+  u238: [
+    {sym:'U-238',  Z:92,A:238,mode:'α', t:'4.47×10⁹ yr', ts:1.41e17},
+    {sym:'Th-234', Z:90,A:234,mode:'β⁻',t:'24.1 d',       ts:2.08e6},
+    {sym:'Pa-234', Z:91,A:234,mode:'β⁻',t:'1.17 min',     ts:70.2},
+    {sym:'U-234',  Z:92,A:234,mode:'α', t:'245,500 yr',   ts:7.75e12},
+    {sym:'Th-230', Z:90,A:230,mode:'α', t:'75,400 yr',    ts:2.38e12},
+    {sym:'Ra-226', Z:88,A:226,mode:'α', t:'1,600 yr',     ts:5.05e10},
+    {sym:'Rn-222', Z:86,A:222,mode:'α', t:'3.82 d',       ts:3.30e5},
+    {sym:'Po-218', Z:84,A:218,mode:'α', t:'3.05 min',     ts:183},
+    {sym:'Pb-214', Z:82,A:214,mode:'β⁻',t:'26.8 min',     ts:1608},
+    {sym:'Bi-214', Z:83,A:214,mode:'β⁻',t:'19.7 min',     ts:1182},
+    {sym:'Po-214', Z:84,A:214,mode:'α', t:'164 µs',       ts:1.64e-4},
+    {sym:'Pb-210', Z:82,A:210,mode:'β⁻',t:'22.3 yr',      ts:7.04e8},
+    {sym:'Bi-210', Z:83,A:210,mode:'β⁻',t:'5.01 d',       ts:4.33e5},
+    {sym:'Po-210', Z:84,A:210,mode:'α', t:'138.4 d',      ts:1.20e7},
+    {sym:'Pb-206', Z:82,A:206,mode:'stable',t:'Stable',   ts:Infinity},
+  ],
+  u235: [
+    {sym:'U-235',  Z:92,A:235,mode:'α', t:'703.8×10⁶ yr',ts:2.22e16},
+    {sym:'Th-231', Z:90,A:231,mode:'β⁻',t:'25.5 h',       ts:9.18e4},
+    {sym:'Pa-231', Z:91,A:231,mode:'α', t:'32,760 yr',    ts:1.03e12},
+    {sym:'Ac-227', Z:89,A:227,mode:'β⁻',t:'21.8 yr',      ts:6.88e8},
+    {sym:'Th-227', Z:90,A:227,mode:'α', t:'18.7 d',       ts:1.62e6},
+    {sym:'Ra-223', Z:88,A:223,mode:'α', t:'11.4 d',       ts:9.86e5},
+    {sym:'Rn-219', Z:86,A:219,mode:'α', t:'3.96 s',       ts:3.96},
+    {sym:'Po-215', Z:84,A:215,mode:'α', t:'1.78 ms',      ts:1.78e-3},
+    {sym:'Pb-211', Z:82,A:211,mode:'β⁻',t:'36.1 min',     ts:2166},
+    {sym:'Bi-211', Z:83,A:211,mode:'α', t:'2.14 min',     ts:128},
+    {sym:'Tl-207', Z:81,A:207,mode:'β⁻',t:'4.77 min',     ts:286},
+    {sym:'Pb-207', Z:82,A:207,mode:'stable',t:'Stable',   ts:Infinity},
+  ],
+  th232: [
+    {sym:'Th-232', Z:90,A:232,mode:'α', t:'14.0×10⁹ yr', ts:4.42e17},
+    {sym:'Ra-228', Z:88,A:228,mode:'β⁻',t:'5.75 yr',      ts:1.81e8},
+    {sym:'Ac-228', Z:89,A:228,mode:'β⁻',t:'6.15 h',       ts:2.21e4},
+    {sym:'Th-228', Z:90,A:228,mode:'α', t:'1.91 yr',      ts:6.03e7},
+    {sym:'Ra-224', Z:88,A:224,mode:'α', t:'3.63 d',       ts:3.14e5},
+    {sym:'Rn-220', Z:86,A:220,mode:'α', t:'55.6 s',       ts:55.6},
+    {sym:'Po-216', Z:84,A:216,mode:'α', t:'0.145 s',      ts:0.145},
+    {sym:'Pb-212', Z:82,A:212,mode:'β⁻',t:'10.6 h',       ts:3.83e4},
+    {sym:'Bi-212', Z:83,A:212,mode:'α', t:'60.6 min',     ts:3636},
+    {sym:'Po-212', Z:84,A:212,mode:'α', t:'299 ns',       ts:2.99e-7},
+    {sym:'Pb-208', Z:82,A:208,mode:'stable',t:'Stable',   ts:Infinity},
+  ],
+  ra226: [
+    {sym:'Ra-226', Z:88,A:226,mode:'α', t:'1,600 yr',    ts:5.05e10},
+    {sym:'Rn-222', Z:86,A:222,mode:'α', t:'3.82 d',      ts:3.30e5},
+    {sym:'Po-218', Z:84,A:218,mode:'α', t:'3.05 min',    ts:183},
+    {sym:'Pb-214', Z:82,A:214,mode:'β⁻',t:'26.8 min',    ts:1608},
+    {sym:'Bi-214', Z:83,A:214,mode:'β⁻',t:'19.7 min',    ts:1182},
+    {sym:'Po-214', Z:84,A:214,mode:'α', t:'164 µs',      ts:1.64e-4},
+    {sym:'Pb-210', Z:82,A:210,mode:'β⁻',t:'22.3 yr',     ts:7.04e8},
+    {sym:'Pb-206', Z:82,A:206,mode:'stable',t:'Stable',  ts:Infinity},
+  ],
+};
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const S = {
+  mode: 'types',
+
+  // Decay types
+  decayType: 'alpha',
+  isoIdx: 0,
+  decayAnim: null,   // {phase, progress, particles:[]}
+  currentIso: null,  // current isotope (may have decayed)
+
+  // Half-life
+  hl: {
+    N0: 500, T12: 10, running: false, speedMult: 1,
+    t: 0, atoms: [],  // {x,y,alive,dx,dy}
+    history: [],      // {t, N}
+    showTheory: true, showAtoms: true,
+  },
+
+  // Chain
+  ch: {
+    key: 'u238',
+    step: 0,
+    running: false,
+    stepDelay: 1.5,
+    lastStepTime: 0,
+    anim: 0,  // 0..1 progress of current step anim
+  },
+};
+
+// ═══════════════════════════════════════════════════════
+//  CANVAS
+// ═══════════════════════════════════════════════════════
+const canvas = document.getElementById('sim-canvas');
+const ctx    = canvas.getContext('2d');
+
+function resize(){ const a=document.getElementById('canvas-area'); canvas.width=a.clientWidth; canvas.height=a.clientHeight; }
+window.addEventListener('resize',()=>{ resize(); initHLAtoms(); });
+resize();
+
+// ═══════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════
+const ELEM_NAMES=['n','H','He','Li','Be','B','C','N','O','F','Ne','Na','Mg','Al','Si','P','S','Cl','Ar','K','Ca','Sc','Ti','V','Cr','Mn','Fe','Co','Ni','Cu','Zn','Ga','Ge','As','Se','Br','Kr','Rb','Sr','Y','Zr','Nb','Mo','Tc','Ru','Rh','Pd','Ag','Cd','In','Sn','Sb','Te','I','Xe','Cs','Ba','La','Ce','Pr','Nd','Pm','Sm','Eu','Gd','Tb','Dy','Ho','Er','Tm','Yb','Lu','Hf','Ta','W','Re','Os','Ir','Pt','Au','Hg','Tl','Pb','Bi','Po','At','Rn','Fr','Ra','Ac','Th','Pa','U','Np','Pu','Am','Cm'];
+function elemName(Z){ return ELEM_NAMES[Z]||'?'; }
+
+function modeColor(mode){
+  if(mode==='α')       return '#f08040';
+  if(mode==='β⁻')      return '#5090f0';
+  if(mode==='β⁺')      return '#c060d0';
+  if(mode==='γ')       return '#80d040';
+  if(mode==='stable')  return '#40d080';
+  return '#8090a0';
+}
+
+function drawArrow(x1,y1,x2,y2,color,lw,hs){
+  const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy); if(len<3)return;
+  const ux=dx/len,uy=dy/len; hs=hs||9;
+  ctx.save(); ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=lw||2; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2-ux*hs*.7,y2-uy*hs*.7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-ux*hs+uy*hs*.38,y2-uy*hs-ux*hs*.38);
+  ctx.lineTo(x2-ux*hs-uy*hs*.38,y2-uy*hs+ux*hs*.38);
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+function drawNucleus(cx,cy,Z,A,R,alpha){
+  ctx.save(); if(alpha!==undefined)ctx.globalAlpha=alpha;
+  // Draw protons (red) and neutrons (blue) packed inside nucleus
+  const N=A-Z;
+  const total=Math.min(A,60); // cap display at 60 particles
+  const pFrac=Z/A;
+  const rp=Math.max(3,R/Math.pow(total,0.55));
+  // Random but stable positions using seeded positions
+  const positions=[];
+  let attempts=0;
+  const rng=(i)=>{ let x=Math.sin(i*127.1+3.14)*43758; return x-Math.floor(x); };
+  for(let i=0;i<total&&attempts<total*20;i++,attempts++){
+    const angle=rng(i)*Math.PI*2;
+    const r=Math.sqrt(rng(i+total+1))*(R-rp);
+    const px=cx+r*Math.cos(angle), py=cy+r*Math.sin(angle);
+    positions.push({px,py,isProton:i<Math.round(total*pFrac)});
+  }
+  // Glow
+  const g=ctx.createRadialGradient(cx,cy,R*0.3,cx,cy,R*1.4);
+  g.addColorStop(0,'rgba(180,120,60,0.18)');
+  g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath(); ctx.arc(cx,cy,R*1.4,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+  // Border
+  ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2);
+  ctx.strokeStyle='rgba(180,140,80,0.4)'; ctx.lineWidth=1.5; ctx.stroke();
+  // Particles
+  for(const p of positions){
+    const grad=ctx.createRadialGradient(p.px-rp*.3,p.py-rp*.3,rp*.1,p.px,p.py,rp);
+    if(p.isProton){grad.addColorStop(0,'#ff8080');grad.addColorStop(1,'#a02020');}
+    else{grad.addColorStop(0,'#8080ff');grad.addColorStop(1,'#2020a0');}
+    ctx.beginPath(); ctx.arc(p.px,p.py,rp,0,Math.PI*2);
+    ctx.fillStyle=grad; ctx.fill();
+  }
+  // If nucleus too large to show all particles, just show a sphere with counts
+  if(A>60){
+    const bg=ctx.createRadialGradient(cx-R*.25,cy-R*.25,R*.1,cx,cy,R);
+    bg.addColorStop(0,'#604828'); bg.addColorStop(1,'#201408');
+    ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.fillStyle=bg; ctx.fill();
+    ctx.strokeStyle='#a06030'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#ffd080'; ctx.font=`bold ${Math.max(11,R*.28)}px Segoe UI`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(`Z=${Z}`, cx, cy-R*.18);
+    ctx.fillText(`A=${A}`, cx, cy+R*.22);
+  }
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════
+//  DRAW — DECAY TYPES
+// ═══════════════════════════════════════════════════════
+function drawDecayTypes(){
+  const W=canvas.width, H=canvas.height;
+  const iso=DECAY_DATA[S.decayType][S.isoIdx];
+  const cur=S.currentIso||iso;
+
+  // Equation text
+  let eqTxt='';
+  if(S.decayType==='alpha')  eqTxt=`${cur.A}${elemName(cur.Z)}  →  ${cur.A-4}${elemName(cur.Z-2)}  +  ⁴He  (Q=${iso.Q} MeV)`;
+  if(S.decayType==='betam')  eqTxt=`${cur.A}${elemName(cur.Z)}  →  ${cur.A}${elemName(cur.Z+1)}  +  e⁻  +  ν̄ₑ  (Q=${iso.Q} MeV)`;
+  if(S.decayType==='betap')  eqTxt=`${cur.A}${elemName(cur.Z)}  →  ${cur.A}${elemName(cur.Z-1)}  +  e⁺  +  νₑ  (Q=${iso.Q} MeV)`;
+  if(S.decayType==='gamma')  eqTxt=`${cur.A}${elemName(cur.Z)}*  →  ${cur.A}${elemName(cur.Z)}  +  γ  (E=${iso.Q} MeV)`;
+  document.getElementById('main-eqn').textContent=eqTxt;
+  document.getElementById('main-hint').textContent='Click ☢ Trigger Decay to animate the nuclear transformation';
+
+  const cx=W/2, cy=H*0.44;
+  const R=Math.min(60,W*0.09,H*0.14);
+
+  // Draw parent nucleus
+  const anim=S.decayAnim;
+  if(!anim||anim.phase==='idle'){
+    drawNucleus(cx,cy,cur.Z,cur.A,R);
+    // Labels
+    ctx.fillStyle='#a0c0e0'; ctx.font=`bold ${Math.max(13,R*.3)}px Segoe UI`;
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(`${cur.A}${elemName(cur.Z)}`, cx, cy+R+8);
+    ctx.fillStyle='#6080a0'; ctx.font='11px Segoe UI';
+    ctx.fillText(`Z=${cur.Z}  A=${cur.A}`, cx, cy+R+26);
+    if(cur.Z!==iso.Z||cur.A!==iso.A){
+      ctx.fillStyle='#40d080'; ctx.font='11px Segoe UI';
+      ctx.fillText('Daughter nucleus', cx, cy+R+44);
+    }
+  } else {
+    const t=anim.progress; // 0..1
+    if(anim.phase==='shatter'){
+      // Nucleus shakes then emits particle
+      const shake=(1-t)*5;
+      const ox=Math.sin(t*60)*shake, oy=Math.cos(t*50)*shake;
+      drawNucleus(cx+ox,cy+oy,cur.Z,cur.A,R*( t<0.7?1:1-(t-0.7)*3));
+      // Emitted particle flying out
+      const pDist=t*Math.min(W,H)*0.42;
+      const pAngle=Math.PI*0.25;
+      const px=cx+Math.cos(pAngle)*pDist;
+      const py=cy-Math.sin(pAngle)*pDist;
+      if(S.decayType==='alpha'){
+        ctx.save(); ctx.globalAlpha=Math.min(1,t*3);
+        const gr=ctx.createRadialGradient(px-3,py-3,2,px,py,12);
+        gr.addColorStop(0,'#ffe090'); gr.addColorStop(1,'#c04010');
+        ctx.beginPath(); ctx.arc(px,py,12,0,Math.PI*2);
+        ctx.fillStyle=gr; ctx.fill();
+        ctx.fillStyle='#fff'; ctx.font='bold 10px Segoe UI'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText('α',px,py); ctx.restore();
+      } else if(S.decayType==='betam'||S.decayType==='betap'){
+        ctx.save(); ctx.globalAlpha=Math.min(1,t*3);
+        const col=S.decayType==='betam'?'#4090ff':'#d060d0';
+        ctx.beginPath(); ctx.arc(px,py,7,0,Math.PI*2);
+        ctx.fillStyle=col; ctx.fill();
+        ctx.fillStyle='#fff'; ctx.font='bold 10px Segoe UI'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText(S.decayType==='betam'?'e⁻':'e⁺',px,py); ctx.restore();
+        // Neutrino
+        const nDist=t*Math.min(W,H)*0.35;
+        const nx=cx+Math.cos(Math.PI*.6)*nDist, ny=cy-Math.sin(Math.PI*.6)*nDist;
+        ctx.save(); ctx.globalAlpha=Math.min(0.7,t*2);
+        ctx.fillStyle='#80d0a0'; ctx.font='10px Segoe UI'; ctx.textAlign='center';
+        ctx.fillText('ν',nx,ny); ctx.restore();
+      } else { // gamma
+        // Draw wave
+        ctx.save(); ctx.globalAlpha=Math.min(1,t*2);
+        ctx.strokeStyle='#a0e030'; ctx.lineWidth=2;
+        ctx.beginPath();
+        const wLen=pDist; const freq=8;
+        for(let i=0;i<=60;i++){
+          const xi=cx+Math.cos(pAngle)*(i/60)*wLen;
+          const yi=cy-Math.sin(pAngle)*(i/60)*wLen;
+          const perp=8*Math.sin(i/60*Math.PI*freq);
+          const pxW=xi+Math.sin(pAngle)*perp;
+          const pyW=yi+Math.cos(pAngle)*perp;
+          i===0?ctx.moveTo(pxW,pyW):ctx.lineTo(pxW,pyW);
+        }
+        ctx.stroke(); ctx.restore();
+        ctx.fillStyle='#a0e030'; ctx.font='bold 11px Segoe UI'; ctx.textAlign='center';
+        ctx.fillText('γ',px-5,py-10);
+      }
+    } else if(anim.phase==='daughter'){
+      // Show daughter nucleus appearing
+      const dZ=cur.Z+iso.dZ, dA=cur.A+iso.dA;
+      drawNucleus(cx,cy,dZ,dA,R*(0.3+t*0.7),t);
+      ctx.globalAlpha=t;
+      ctx.fillStyle='#40d080'; ctx.font=`bold ${Math.max(13,R*.3)}px Segoe UI`;
+      ctx.textAlign='center'; ctx.textBaseline='top';
+      ctx.fillText(`${dA}${elemName(dZ)}`, cx, cy+R+8);
+      ctx.fillStyle='#30a060'; ctx.font='11px Segoe UI';
+      ctx.fillText(`Z=${dZ}  A=${dA}`, cx, cy+R+26);
+      ctx.globalAlpha=1;
+    }
+  }
+
+  // Decay info box at bottom
+  ctx.fillStyle='#4a5870'; ctx.font='11px Segoe UI'; ctx.textAlign='center';
+  ctx.textBaseline='bottom';
+  ctx.fillText(`Half-life: ${iso.T}   |   Q-value: ${iso.Q} MeV`, W/2, H-20);
+
+  // Proton/neutron legend
+  ctx.save();
+  const lx=30, ly=H-80;
+  ctx.beginPath(); ctx.arc(lx,ly,6,0,Math.PI*2); ctx.fillStyle='#a02020'; ctx.fill();
+  ctx.fillStyle='#c8dcff'; ctx.font='11px Segoe UI'; ctx.textAlign='left'; ctx.textBaseline='middle';
+  ctx.fillText('Proton',lx+10,ly);
+  ctx.beginPath(); ctx.arc(lx,ly+18,6,0,Math.PI*2); ctx.fillStyle='#2020a0'; ctx.fill();
+  ctx.fillText('Neutron',lx+10,ly+18);
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════
+//  DRAW — HALF-LIFE
+// ═══════════════════════════════════════════════════════
+const HL_ATOM_R=4, HL_ATOM_MAX=600;
+
+function initHLAtoms(){
+  const hl=S.hl;
+  hl.atoms=[];
+  hl.history=[{t:0,N:hl.N0}];
+  hl.t=0;
+  const W=canvas.width, H=canvas.height;
+  const areaX=W*.05, areaY=100, areaW=W*.6, areaH=H*.58;
+  for(let i=0;i<Math.min(hl.N0,HL_ATOM_MAX);i++){
+    hl.atoms.push({
+      x:areaX+Math.random()*areaW,
+      y:areaY+Math.random()*areaH,
+      alive:true,
+      glow:0,
+    });
+  }
+}
+
+function stepHL(dt){
+  const hl=S.hl;
+  const lambda=Math.LN2/hl.T12;
+  const prob=1-Math.exp(-lambda*dt*hl.speedMult);
+  let alive=0;
+  for(const a of hl.atoms){
+    if(!a.alive){continue;}
+    if(Math.random()<prob){ a.alive=false; a.glow=1; }
+    else alive++;
+  }
+  // Scale to actual N (atoms array may be subsampled)
+  const lastN=hl.history.length?hl.history[hl.history.length-1].N:hl.N0;
+  const ratio=hl.atoms.filter(a=>!a.alive).length/(Math.min(hl.N0,HL_ATOM_MAX)||1);
+  const newN=Math.round(hl.N0*(1-ratio));
+  hl.t+=dt*hl.speedMult;
+  if(hl.history.length<600) hl.history.push({t:hl.t,N:newN});
+  // Update glow
+  for(const a of hl.atoms) if(a.glow>0) a.glow=Math.max(0,a.glow-dt*3);
+}
+
+function drawHalfLife(){
+  const W=canvas.width, H=canvas.height;
+  const hl=S.hl;
+  document.getElementById('main-hint').textContent='Stochastic simulation — each atom has equal probability of decaying per unit time';
+  document.getElementById('main-eqn').textContent='N(t) = N₀ · e^(−λt)   |   T½ = ln2/λ   |   Activity A = λN';
+
+  const areaX=W*.05, areaY=92, areaW=W*.6, areaH=H*.52;
+
+  // Atom field background
+  ctx.fillStyle='#0a0c1a'; ctx.strokeStyle='#1a2236'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.roundRect(areaX,areaY,areaW,areaH,6); ctx.fill(); ctx.stroke();
+
+  // Draw atoms
+  if(hl.showAtoms){
+    for(const a of hl.atoms){
+      ctx.save();
+      if(!a.alive){
+        ctx.globalAlpha=0.25;
+        ctx.beginPath(); ctx.arc(a.x,a.y,HL_ATOM_R,0,Math.PI*2);
+        ctx.fillStyle='#304050'; ctx.fill();
+      } else {
+        if(a.glow>0){
+          ctx.globalAlpha=a.glow*0.6;
+          ctx.beginPath(); ctx.arc(a.x,a.y,HL_ATOM_R*3,0,Math.PI*2);
+          ctx.fillStyle='#ff8040'; ctx.fill();
+          ctx.globalAlpha=1;
+        }
+        const g=ctx.createRadialGradient(a.x-1,a.y-1,1,a.x,a.y,HL_ATOM_R);
+        g.addColorStop(0,'#80d8ff'); g.addColorStop(1,'#1060a0');
+        ctx.beginPath(); ctx.arc(a.x,a.y,HL_ATOM_R,0,Math.PI*2);
+        ctx.fillStyle=g; ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Graph area
+  const gx=areaX, gy=areaY+areaH+16;
+  const gw=areaW, gh=Math.min(H-gy-30, H*.28);
+  if(gh<20) return;
+
+  ctx.fillStyle='#080a14'; ctx.strokeStyle='#1a2236'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.roundRect(gx,gy,gw,gh,4); ctx.fill(); ctx.stroke();
+
+  const tMax=Math.max(hl.t*1.05, hl.T12*4, 1);
+  const toPx=(t)=>gx+gw*t/tMax;
+  const toNy=(n)=>gy+gh*(1-n/hl.N0);
+
+  // Grid
+  ctx.strokeStyle='#141e30'; ctx.lineWidth=0.8;
+  for(let i=1;i<=3;i++){
+    const y=gy+gh*i/4;
+    ctx.beginPath(); ctx.moveTo(gx,y); ctx.lineTo(gx+gw,y); ctx.stroke();
+  }
+  // Axis labels
+  ctx.fillStyle='#3a5068'; ctx.font='9px Courier New'; ctx.textBaseline='middle';
+  ctx.textAlign='right'; ctx.fillText(hl.N0,gx-3,gy+2);
+  ctx.fillText('0',gx-3,gy+gh);
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  ctx.fillText('t (s)',gx+gw/2,gy+gh+4);
+  ctx.textAlign='left'; ctx.fillText('N',gx+2,gy+4);
+
+  // T½ dashed lines
+  const nHalves=Math.floor(tMax/hl.T12);
+  for(let k=1;k<=nHalves;k++){
+    const tx=toPx(k*hl.T12);
+    if(tx>gx+gw) break;
+    ctx.save(); ctx.strokeStyle='#2a4030'; ctx.lineWidth=1; ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(tx,gy); ctx.lineTo(tx,gy+gh); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#2a5040'; ctx.font='9px Segoe UI'; ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(`t½×${k}`,tx,gy+3); ctx.restore();
+  }
+
+  // Theoretical curve
+  if(hl.showTheory){
+    ctx.beginPath(); ctx.strokeStyle='rgba(80,200,100,0.5)'; ctx.lineWidth=1.5;
+    for(let i=0;i<=200;i++){
+      const t=tMax*i/200;
+      const n=hl.N0*Math.exp(-Math.LN2/hl.T12*t);
+      const px=toPx(t), py=toNy(n);
+      i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+  }
+
+  // Simulation marker — single dot running on the theoretical curve
+  if(hl.t > 0 && hl.history.length > 0){
+    const markerN = hl.N0 * Math.exp(-Math.LN2/hl.T12 * hl.t);
+    const mx = toPx(hl.t), my = toNy(markerN);
+    ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI*2);
+    ctx.fillStyle='#50a8d8'; ctx.fill();
+    ctx.strokeStyle='#a0d8ff'; ctx.lineWidth=2; ctx.stroke();
+  }
+
+  // Right-side stats
+  const sx=gx+gw+16, sy=gy;
+  const curN=hl.history.length?hl.history[hl.history.length-1].N:hl.N0;
+  const lambda=Math.LN2/hl.T12;
+  const activity=lambda*curN;
+  ctx.fillStyle='#5a7090'; ctx.font='10px Segoe UI'; ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.fillText('Sim marker',sx,sy+2);
+  ctx.beginPath(); ctx.arc(sx+10, sy+20, 5, 0, Math.PI*2);
+  ctx.fillStyle='#50a8d8'; ctx.fill();
+  ctx.fillStyle='#5a7090'; ctx.font='10px Segoe UI'; ctx.fillText('Theoretical',sx,sy+32);
+  ctx.fillStyle='rgba(80,200,100,0.5)'; ctx.fillRect(sx,sy+45,28,3);
+
+  // Update stat box
+  document.getElementById('hl-stat').textContent=
+    `N(t) = ${curN}\nN₀   = ${hl.N0}\nt    = ${hl.t.toFixed(1)} s\nt/T½ = ${(hl.t/hl.T12).toFixed(2)}\nT½   = ${hl.T12} s\nλ    = ${lambda.toExponential(3)} s⁻¹\nA    = ${activity.toFixed(1)} decays/s`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  DRAW — DECAY CHAIN
+// ═══════════════════════════════════════════════════════
+function drawChain(){
+  const W=canvas.width, H=canvas.height;
+  const chain=CHAINS[S.ch.key];
+  const step=S.ch.step;
+  document.getElementById('main-hint').textContent='Each arrow shows one decay. α = diagonal (−2p,−4A). β⁻ = horizontal (+1p). β⁺ = horizontal (−1p).';
+  document.getElementById('main-eqn').textContent='α: ΔZ=−2, ΔA=−4   |   β⁻: ΔZ=+1, ΔA=0   |   β⁺: ΔZ=−1, ΔA=0';
+
+  // Find Z and N range
+  const Zs=chain.map(c=>c.Z), Ns=chain.map(c=>c.A-c.Z);
+  const Zmin=Math.min(...Zs)-1, Zmax=Math.max(...Zs)+1;
+  const Nmin=Math.min(...Ns)-1, Nmax=Math.max(...Ns)+1;
+
+  const HDR2=72;
+  const chartX=W*.06, chartY=HDR2+10;
+  const chartW=W*.84, chartH=H-HDR2-30;
+
+  const scX=(N)=>chartX+chartW*(N-Nmin)/(Nmax-Nmin);
+  const scY=(Z)=>chartY+chartH*(1-(Z-Zmin)/(Zmax-Zmin));
+
+  // Chart background
+  ctx.fillStyle='#080a14'; ctx.strokeStyle='#1a2236'; ctx.lineWidth=1;
+  ctx.fillRect(chartX,chartY,chartW,chartH);
+
+  // Grid
+  ctx.strokeStyle='#12162a'; ctx.lineWidth=0.7;
+  for(let z=Zmin;z<=Zmax;z++){
+    const y=scY(z);
+    ctx.beginPath(); ctx.moveTo(chartX,y); ctx.lineTo(chartX+chartW,y); ctx.stroke();
+  }
+  for(let n=Nmin;n<=Nmax;n++){
+    const x=scX(n);
+    ctx.beginPath(); ctx.moveTo(x,chartY); ctx.lineTo(x,chartY+chartH); ctx.stroke();
+  }
+
+  // Axis labels
+  ctx.fillStyle='#3a5068'; ctx.font='9px Segoe UI'; ctx.textAlign='center';
+  for(let z=Zmin+1;z<=Zmax;z+=2){
+    const y=scY(z);
+    ctx.textBaseline='middle'; ctx.textAlign='right';
+    ctx.fillText('Z='+z, chartX-3, y);
+  }
+  for(let n=Nmin+1;n<=Nmax;n+=2){
+    const x=scX(n);
+    ctx.textBaseline='top'; ctx.textAlign='center';
+    ctx.fillText('N='+n, x, chartY+chartH+3);
+  }
+
+  // Draw arrows between chain steps
+  for(let i=0;i<chain.length-1;i++){
+    const a=chain[i], b=chain[i+1];
+    const x1=scX(a.A-a.Z), y1=scY(a.Z);
+    const x2=scX(b.A-b.Z), y2=scY(b.Z);
+    const col=modeColor(a.mode);
+    const isCurrent=(i===step);
+    const isPast=(i<step);
+    const alpha=isPast?0.55:isCurrent?1:0.2;
+    ctx.globalAlpha=alpha;
+    drawArrow(x1,y1,x2,y2,col,isCurrent?3:1.5,isCurrent?12:8);
+    // Mode label on arrow
+    const mx=(x1+x2)/2-6, my=(y1+y2)/2-10;
+    ctx.fillStyle=col; ctx.font=`bold ${isCurrent?11:9}px Segoe UI`; ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(a.mode,mx,my);
+    ctx.globalAlpha=1;
+  }
+
+  // Draw isotope boxes
+  for(let i=0;i<chain.length;i++){
+    const iso=chain[i];
+    const x=scX(iso.A-iso.Z), y=scY(iso.Z);
+    const isC=(i===step), isPast=(i<step);
+    const bw=Math.max(32,chartW/(Nmax-Nmin)*0.85);
+    const bh=Math.max(22,chartH/(Zmax-Zmin)*0.85);
+    ctx.save();
+    ctx.globalAlpha=isPast?0.65:isC?1:0.35;
+    // Box
+    ctx.fillStyle=isC?'#1e3a60':isPast?'#0e1e30':'#0a1018';
+    ctx.strokeStyle=isC?'#4080d0':modeColor(iso.mode);
+    ctx.lineWidth=isC?2:1;
+    ctx.beginPath(); ctx.roundRect(x-bw/2,y-bh/2,bw,bh,3);
+    ctx.fill(); ctx.stroke();
+    // Isotope name
+    ctx.fillStyle=isC?'#a0d8ff':'#7090b0';
+    ctx.font=`bold ${isC?11:9}px Segoe UI`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(iso.sym,x,y-3);
+    // T½
+    ctx.fillStyle='#506880'; ctx.font=`${isC?9:7}px Segoe UI`;
+    ctx.fillText(iso.t,x,y+7);
+    // Glow if current
+    if(isC){
+      ctx.globalAlpha=0.22+0.1*Math.sin(Date.now()/400);
+      ctx.beginPath(); ctx.arc(x,y,bw*.6,0,Math.PI*2);
+      ctx.fillStyle='#4090e0'; ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  HUD
+// ═══════════════════════════════════════════════════════
+function updateHUD(){
+  const modeLabel={types:'Decay Types',halflife:'Half-Life',chain:'Decay Chain'};
+  document.getElementById('h-mode').textContent=modeLabel[S.mode]||S.mode;
+  if(S.mode==='halflife'){
+    const hl=S.hl;
+    const curN=hl.history.length?hl.history[hl.history.length-1].N:hl.N0;
+    document.getElementById('h-n').textContent=curN+' / '+hl.N0;
+    document.getElementById('h-t').textContent=hl.t.toFixed(2)+' s';
+    const act=(Math.LN2/hl.T12)*curN;
+    document.getElementById('h-a').textContent=act.toFixed(1)+' Bq';
+  } else if(S.mode==='chain'){
+    const iso=CHAINS[S.ch.key][S.ch.step];
+    document.getElementById('h-n').textContent=iso.sym;
+    document.getElementById('h-t').textContent=iso.t;
+    document.getElementById('h-a').textContent=iso.mode==='stable'?'Stable':iso.mode+' decay';
+  } else {
+    const iso=DECAY_DATA[S.decayType][S.isoIdx];
+    document.getElementById('h-n').textContent=(S.currentIso||iso).A+''+elemName((S.currentIso||iso).Z);
+    document.getElementById('h-t').textContent=iso.T;
+    document.getElementById('h-a').textContent=S.decayType.replace('alpha','α').replace('betam','β⁻').replace('betap','β⁺').replace('gamma','γ')+' decay';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════════════════════
+let lastTs=0;
+function loop(ts){
+  const dt=Math.min((ts-lastTs)/1000,.05); lastTs=ts;
+
+  ctx.fillStyle='#0f0f1c'; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  if(S.mode==='types'){
+    // Animate decay
+    if(S.decayAnim&&S.decayAnim.phase!=='idle'){
+      S.decayAnim.progress=Math.min(1,S.decayAnim.progress+dt*1.6);
+      if(S.decayAnim.progress>=1){
+        if(S.decayAnim.phase==='shatter'){
+          S.decayAnim.phase='daughter'; S.decayAnim.progress=0;
+        } else {
+          // Commit daughter nucleus
+          const iso=DECAY_DATA[S.decayType][S.isoIdx];
+          const cur=S.currentIso||iso;
+          S.currentIso={...cur, Z:cur.Z+iso.dZ, A:cur.A+iso.dA};
+          S.decayAnim={phase:'idle',progress:0};
+        }
+      }
+    }
+    drawDecayTypes();
+  } else if(S.mode==='halflife'){
+    if(S.hl.running) stepHL(dt);
+    drawHalfLife();
+  } else {
+    // Chain auto-step
+    if(S.ch.running){
+      if(ts/1000-S.ch.lastStepTime>=S.ch.stepDelay){
+        const chain=CHAINS[S.ch.key];
+        if(S.ch.step<chain.length-1){ S.ch.step++; S.ch.lastStepTime=ts/1000; updateChainList(); }
+        else S.ch.running=false;
+      }
+    }
+    drawChain();
+  }
+
+  updateHUD();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(ts=>{lastTs=ts;requestAnimationFrame(loop);});
+
+// ═══════════════════════════════════════════════════════
+//  CHAIN LIST (panel)
+// ═══════════════════════════════════════════════════════
+function buildChainList(){
+  const list=document.getElementById('chain-list');
+  const chain=CHAINS[S.ch.key];
+  list.innerHTML='';
+  chain.forEach((iso,i)=>{
+    const div=document.createElement('div');
+    div.className='chain-step'+(i===S.ch.step?' active':'')+(iso.mode==='stable'?' stable':'');
+    div.innerHTML=`<span style="color:${modeColor(iso.mode)};font-weight:bold">${iso.sym}</span>`+
+      ` <span style="color:#4a6080">Z=${iso.Z} A=${iso.A}</span><br>`+
+      `<span style="color:${modeColor(iso.mode)}">${iso.mode}</span>`+
+      ` <span style="color:#3a5060">T½: ${iso.t}</span>`;
+    div.addEventListener('click',()=>{ S.ch.step=i; updateChainList(); });
+    list.appendChild(div);
+  });
+}
+function updateChainList(){
+  const items=document.querySelectorAll('.chain-step');
+  items.forEach((el,i)=>{ el.classList.toggle('active',i===S.ch.step); });
+  // Scroll active into view
+  const active=document.querySelector('.chain-step.active');
+  if(active) active.scrollIntoView({block:'nearest'});
+}
+
+// ═══════════════════════════════════════════════════════
+//  DECAY TYPES: ISOTOPE DROPDOWN
+// ═══════════════════════════════════════════════════════
+function populateIsoSelect(){
+  const sel=document.getElementById('iso-select');
+  sel.innerHTML='';
+  DECAY_DATA[S.decayType].forEach((iso,i)=>{
+    const opt=document.createElement('option');
+    opt.value=i; opt.textContent=`${iso.name}  (T½: ${iso.T})`;
+    sel.appendChild(opt);
+  });
+  S.isoIdx=0; S.currentIso=null;
+  updateDecayInfo();
+}
+
+function updateDecayInfo(){
+  const iso=DECAY_DATA[S.decayType][S.isoIdx];
+  const cur=S.currentIso||iso;
+  let txt='';
+  if(S.decayType==='alpha'){
+    txt=`Parent:   ${cur.A}${elemName(cur.Z)}  (Z=${cur.Z})\n`+
+        `Daughter: ${cur.A-4}${elemName(cur.Z-2)}  (Z=${cur.Z-2})\n`+
+        `Particle: α = ⁴₂He\n`+
+        `Q-value:  ${iso.Q} MeV\n`+
+        `Half-life: ${iso.T}\n\n`+
+        `⁴He nucleus (2p+2n)\nescapes via quantum tunnelling`;
+  } else if(S.decayType==='betam'){
+    txt=`Parent:   ${cur.A}${elemName(cur.Z)}  (Z=${cur.Z})\n`+
+        `Daughter: ${cur.A}${elemName(cur.Z+1)}  (Z=${cur.Z+1})\n`+
+        `Particles: e⁻ + antineutrino\n`+
+        `Q-value:  ${iso.Q} MeV\n`+
+        `Half-life: ${iso.T}\n\n`+
+        `n → p + e⁻ + ν̄ₑ\nA unchanged, Z increases by 1`;
+  } else if(S.decayType==='betap'){
+    txt=`Parent:   ${cur.A}${elemName(cur.Z)}  (Z=${cur.Z})\n`+
+        `Daughter: ${cur.A}${elemName(cur.Z-1)}  (Z=${cur.Z-1})\n`+
+        `Particles: e⁺ + neutrino\n`+
+        `Q-value:  ${iso.Q} MeV\n`+
+        `Half-life: ${iso.T}\n\n`+
+        `p → n + e⁺ + νₑ\nA unchanged, Z decreases by 1`;
+  } else {
+    txt=`Isotope:  ${cur.A}${elemName(cur.Z)}* (excited)\n`+
+        `Daughter: ${cur.A}${elemName(cur.Z)} (ground state)\n`+
+        `Particle: γ photon\n`+
+        `Energy:   ${iso.Q} MeV\n`+
+        `Half-life: ${iso.T}\n\n`+
+        `No change in Z or A\nExcess nuclear energy emitted`;
+  }
+  document.getElementById('decay-info').textContent=txt;
+}
+
+// ═══════════════════════════════════════════════════════
+//  PANEL WIRING
+// ═══════════════════════════════════════════════════════
+
+// Mode tabs
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    S.mode=btn.dataset.mode;
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('sc-types').style.display=   S.mode==='types'   ?'':'none';
+    document.getElementById('sc-halflife').style.display=S.mode==='halflife'?'':'none';
+    document.getElementById('sc-chain').style.display=   S.mode==='chain'   ?'':'none';
+    if(S.mode==='halflife'){initHLAtoms();}
+    if(S.mode==='chain'){buildChainList();}
+  });
+});
+
+// Decay type buttons
+document.querySelectorAll('.dt-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    S.decayType=btn.dataset.decay; S.currentIso=null;
+    document.querySelectorAll('.dt-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    populateIsoSelect();
+  });
+});
+
+// Isotope dropdown
+document.getElementById('iso-select').addEventListener('change',e=>{
+  S.isoIdx=parseInt(e.target.value); S.currentIso=null;
+  S.decayAnim={phase:'idle',progress:0};
+  updateDecayInfo();
+});
+
+// Decay button
+document.getElementById('btn-decay').addEventListener('click',()=>{
+  if(S.decayAnim&&S.decayAnim.phase!=='idle') return;
+  S.decayAnim={phase:'shatter',progress:0};
+});
+
+// Reset decay
+document.getElementById('btn-reset-decay').addEventListener('click',()=>{
+  S.currentIso=null; S.decayAnim={phase:'idle',progress:0}; updateDecayInfo();
+});
+
+// Half-life sliders
+const slN0=document.getElementById('sl-n0'),lblN0=document.getElementById('lbl-n0');
+slN0.addEventListener('input',()=>{ S.hl.N0=parseInt(slN0.value); lblN0.textContent=S.hl.N0; initHLAtoms(); });
+
+// T½ slider: log scale 0..100 → 1s..1000s
+function t12FromSlider(v){ return Math.round(Math.pow(10,v/100*3)); } // 1s to 1000s
+const slT12=document.getElementById('sl-t12'),lblT12=document.getElementById('lbl-t12');
+slT12.addEventListener('input',()=>{
+  S.hl.T12=t12FromSlider(parseInt(slT12.value));
+  lblT12.textContent=S.hl.T12>=60?`${(S.hl.T12/60).toFixed(1)} min`:`${S.hl.T12} s`;
+  initHLAtoms();
+});
+// Init label
+S.hl.T12=t12FromSlider(40); lblT12.textContent=S.hl.T12+' s';
+
+document.getElementById('btn-hl-run').addEventListener('click',()=>{
+  S.hl.running=!S.hl.running;
+  document.getElementById('btn-hl-run').textContent=S.hl.running?'⏸ Pause':'▶ Run';
+});
+document.getElementById('btn-hl-reset').addEventListener('click',()=>{
+  S.hl.running=false; document.getElementById('btn-hl-run').textContent='▶ Run';
+  initHLAtoms();
+});
+document.getElementById('chk-theory').addEventListener('change',e=>{ S.hl.showTheory=e.target.checked; });
+document.getElementById('chk-atoms').addEventListener('change',e=>{ S.hl.showAtoms=e.target.checked; });
+
+// Speed buttons
+document.querySelectorAll('.spd-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    S.hl.speedMult=parseFloat(b.dataset.mult);
+    document.querySelectorAll('.spd-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+  });
+});
+
+// Chain controls
+document.getElementById('chain-select').addEventListener('change',e=>{
+  S.ch.key=e.target.value; S.ch.step=0; S.ch.running=false;
+  document.getElementById('btn-chain-run').textContent='▶ Auto';
+  buildChainList();
+});
+document.getElementById('btn-chain-run').addEventListener('click',()=>{
+  S.ch.running=!S.ch.running;
+  document.getElementById('btn-chain-run').textContent=S.ch.running?'⏸ Stop':'▶ Auto';
+  if(S.ch.running) S.ch.lastStepTime=lastTs/1000;
+});
+document.getElementById('btn-chain-step').addEventListener('click',()=>{
+  const chain=CHAINS[S.ch.key];
+  if(S.ch.step<chain.length-1){ S.ch.step++; updateChainList(); }
+});
+document.getElementById('btn-chain-reset').addEventListener('click',()=>{
+  S.ch.step=0; S.ch.running=false;
+  document.getElementById('btn-chain-run').textContent='▶ Auto';
+  updateChainList();
+});
+const slCspd=document.getElementById('sl-cspd'),lblCspd=document.getElementById('lbl-cspd');
+slCspd.addEventListener('input',()=>{ S.ch.stepDelay=parseFloat(slCspd.value); lblCspd.textContent=S.ch.stepDelay.toFixed(1)+' s'; });
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+  if(document.activeElement.tagName==='INPUT'||document.activeElement.tagName==='SELECT') return;
+  if(e.key===' '){ e.preventDefault();
+    if(S.mode==='halflife') document.getElementById('btn-hl-run').click();
+    if(S.mode==='chain')    document.getElementById('btn-chain-run').click();
+    if(S.mode==='types')    document.getElementById('btn-decay').click();
+  }
+  if(e.key==='r'||e.key==='R'){
+    if(S.mode==='halflife') document.getElementById('btn-hl-reset').click();
+    if(S.mode==='chain')    document.getElementById('btn-chain-reset').click();
+    if(S.mode==='types')    document.getElementById('btn-reset-decay').click();
+  }
+  if(e.code==='Digit1') document.querySelector('[data-mode="types"]').click();
+  if(e.code==='Digit2') document.querySelector('[data-mode="halflife"]').click();
+  if(e.code==='Digit3') document.querySelector('[data-mode="chain"]').click();
+  if(e.key==='ArrowRight'&&S.mode==='chain') document.getElementById('btn-chain-step').click();
+});
+
+// ─── Init ───────────────────────────────────────────────
+populateIsoSelect();
+S.decayAnim={phase:'idle',progress:0};
+initHLAtoms();
+buildChainList();
+</script>
+</body>
+</html>
